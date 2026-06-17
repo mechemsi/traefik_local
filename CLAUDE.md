@@ -1,3 +1,5 @@
+<!-- DO NOT EDIT — generated from ~/brain on 2026-06-17. Edit brain/projects/traefik/ instead. -->
+
 # CLAUDE.md
 
 Repo-specific guidance for Claude Code sessions in this directory.
