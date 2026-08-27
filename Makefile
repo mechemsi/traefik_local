@@ -2,13 +2,19 @@
 
 COMPOSE := docker compose
 NETWORK := proxy
+# Second network for staging stacks. Dev and staging compose projects must
+# never share a network: same-service-name containers (mariadb, api, ...) in
+# two projects on one network are mutually reachable by name, and Traefik
+# would register two backends against the same Host() rule with no error —
+# see docker-compose.traefik.staging.yml in consumer projects.
+NETWORK_STAGING := proxy-staging
 
 .PHONY: help
 help:
 	@echo "Local Traefik dev hub"
 	@echo ""
 	@echo "Targets:"
-	@echo "  make network         Create the shared '$(NETWORK)' docker network (idempotent)"
+	@echo "  make network         Create the '$(NETWORK)' and '$(NETWORK_STAGING)' docker networks (idempotent)"
 	@echo "  make up              Ensure network, then bring Traefik up"
 	@echo "  make down            Stop Traefik"
 	@echo "  make restart         Restart Traefik"
@@ -20,13 +26,22 @@ help:
 	@echo "                       (optional: APP_NAME=<name> APP_PORT=<port>)"
 	@echo "  make install-skills  Symlink ./skills/* into ~/.claude/skills/"
 	@echo "                       (Claude Code picks them up globally)"
+	@echo "  make reset-staging [TARGET=admin_platform|system_backend|voicebridge|all]"
+	@echo "                       Wipe + rebuild staging stacks from current code,"
+	@echo "                       in dependency order (default: all)"
 	@echo ""
 	@echo "Dashboard: http://traefik.localhost (when up)"
+
+.PHONY: reset-staging
+reset-staging:
+	@./scripts/reset-staging.sh $(TARGET)
 
 .PHONY: network
 network:
 	@docker network inspect $(NETWORK) >/dev/null 2>&1 \
 	  || docker network create $(NETWORK)
+	@docker network inspect $(NETWORK_STAGING) >/dev/null 2>&1 \
+	  || docker network create $(NETWORK_STAGING)
 
 .PHONY: up
 up: network
@@ -54,8 +69,12 @@ status:
 	   echo "Traefik: not running"; \
 	 fi
 	@echo ""
-	@echo "Containers labeled for Traefik on network '$(NETWORK)':"
+	@echo "Containers labeled for Traefik on network '$(NETWORK)' (dev):"
 	@docker ps --filter "network=$(NETWORK)" --filter "label=traefik.enable=true" \
+	  --format '  - {{.Names}}  ({{.Image}})' || true
+	@echo ""
+	@echo "Containers labeled for Traefik on network '$(NETWORK_STAGING)' (staging):"
+	@docker ps --filter "network=$(NETWORK_STAGING)" --filter "label=traefik.enable=true" \
 	  --format '  - {{.Names}}  ({{.Image}})' || true
 
 .PHONY: install

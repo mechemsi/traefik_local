@@ -29,6 +29,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - proxy
+      - proxy-staging
     labels:
       # Expose the dashboard via Traefik itself at traefik.localhost (BasicAuth-protected)
       - traefik.enable=true
@@ -39,4 +40,6 @@ services:
 
 networks:
   proxy:
+    external: true
+  proxy-staging:
     external: true
